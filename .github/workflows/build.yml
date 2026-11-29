@@ -29,6 +29,36 @@ jobs:
         run: gzip -t Bity-project.tar.gz
       - name: Extract source project
         run: tar -xzf Bity-project.tar.gz
+      - name: Apply Forge 1.20.1 source fixes
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          patches = {
+              "src/main/java/com/lev/bity/network/BityNetwork.java": (
+                  "import net.minecraftforge.network.SimpleChannel;",
+                  "import net.minecraftforge.network.simple.SimpleChannel;",
+              ),
+              "src/main/java/com/lev/bity/network/LityWorldContext.java": (
+                  "import net.minecraft.world.level.LevelChunk;",
+                  "import net.minecraft.world.level.chunk.LevelChunk;",
+              ),
+          }
+          for name, (old, new) in patches.items():
+              path = Path(name)
+              source = path.read_text()
+              if old not in source and new not in source:
+                  raise SystemExit(f"Expected import not found in {name}")
+              path.write_text(source.replace(old, new))
+          ai = Path("src/main/java/com/lev/bity/network/BityAiClient.java")
+          source = ai.read_text()
+          needed = "import com.lev.bity.client.BityTts;"
+          if needed not in source:
+              anchor = "import com.lev.bity.config.BityConfig;"
+              if anchor not in source:
+                  raise SystemExit("BityAiClient import anchor not found")
+              source = source.replace(anchor, anchor + "\n" + needed, 1)
+              ai.write_text(source)
+          PY
       - name: Build Forge mod
         run: gradle --no-daemon clean build
       - name: Verify jar
