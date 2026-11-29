@@ -64,6 +64,8 @@ jobs:
           base64 --decode Bity-1.0.1-overlay.tar.gz.b64 > Bity-1.0.1-overlay.tar.gz
           gzip -t Bity-1.0.1-overlay.tar.gz
           tar -xzf Bity-1.0.1-overlay.tar.gz
+      - name: Fix Minecraft 1.20.1 FormattedCharSequence package
+        run: sed -i 's/net.minecraft.network.chat.FormattedCharSequence/net.minecraft.util.FormattedCharSequence/' src/main/java/com/lev/bity/client/gui/BityTtsSettingsScreen.java
       - name: Validate model geometry and opaque textures
         run: python3 tools/verify_assets.py
       - name: Build Forge mod
