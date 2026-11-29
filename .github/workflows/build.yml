@@ -56,7 +56,7 @@ jobs:
               anchor = "import com.lev.bity.config.BityConfig;"
               if anchor not in source:
                   raise SystemExit("BityAiClient import anchor not found")
-              source = source.replace(anchor, anchor + "\\n" + needed, 1)
+              source = source.replace(anchor, anchor + chr(10) + needed, 1)
               ai.write_text(source)
           PY
       - name: Apply Bity 1.0.1 model and TTS fixes
