@@ -1,4 +1,4 @@
-name: Build Bity for Minecraft Forge 1.20.1
+name: Build Bity 1.0.1 for Minecraft Forge 1.20.1
 
 on:
   push:
@@ -23,13 +23,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.1.1'
-      - name: Reassemble source archive
+      - name: Reassemble base source archive
         run: cat Bity-project.tar.gz.b64.* | base64 --decode > Bity-project.tar.gz
-      - name: Verify source archive
-        run: gzip -t Bity-project.tar.gz
-      - name: Extract source project
-        run: tar -xzf Bity-project.tar.gz
-      - name: Apply Forge 1.20.1 source fixes
+      - name: Verify and extract base source
+        run: |
+          gzip -t Bity-project.tar.gz
+          tar -xzf Bity-project.tar.gz
+      - name: Apply existing Forge 1.20.1 compile fixes
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -56,26 +56,39 @@ jobs:
               anchor = "import com.lev.bity.config.BityConfig;"
               if anchor not in source:
                   raise SystemExit("BityAiClient import anchor not found")
-              source = source.replace(anchor, anchor + "\n" + needed, 1)
+              source = source.replace(anchor, anchor + "\\n" + needed, 1)
               ai.write_text(source)
           PY
+      - name: Apply Bity 1.0.1 model and TTS fixes
+        run: |
+          base64 --decode Bity-1.0.1-overlay.tar.gz.b64 > Bity-1.0.1-overlay.tar.gz
+          gzip -t Bity-1.0.1-overlay.tar.gz
+          tar -xzf Bity-1.0.1-overlay.tar.gz
+      - name: Validate model geometry and opaque textures
+        run: python3 tools/verify_assets.py
       - name: Build Forge mod
         run: gradle --no-daemon clean build
-      - name: Verify jar
-        run: test -s build/libs/bity-1.0.0.jar
+      - name: Verify built JAR and embedded assets
+        run: |
+          test -s build/libs/bity-1.0.1.jar
+          unzip -t build/libs/bity-1.0.1.jar
+          jar tf build/libs/bity-1.0.1.jar | grep -q 'assets/bity/geo/lity_orb.geo.json'
+          jar tf build/libs/bity-1.0.1.jar | grep -q 'assets/bity/geo/lity_box.geo.json'
+          jar tf build/libs/bity-1.0.1.jar | grep -q 'assets/bity/textures/entity/lity_orb.png'
+          jar tf build/libs/bity-1.0.1.jar | grep -q 'com/lev/bity/client/BityTts.class'
       - name: Package source snapshot
-        run: zip -qr Bity-Source.zip . -x '.git/*' 'Bity-project.tar.gz' 'Bity-project.tar.gz.b64.*' 'Bity-Source.zip'
-      - name: Upload Bity jar
+        run: zip -qr Bity-Source-1.0.1.zip . -x '.git/*' '.gradle/*' 'build/*' 'Bity-project.tar.gz' 'Bity-project.tar.gz.b64.*' 'Bity-1.0.1-overlay.tar.gz' 'Bity-1.0.1-overlay.tar.gz.b64' 'Bity-Source-1.0.1.zip'
+      - name: Upload Bity JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Bity-Forge-1.20.1
-          path: build/libs/bity-1.0.0.jar
+          name: Bity-Forge-1.20.1-1.0.1
+          path: build/libs/bity-1.0.1.jar
           if-no-files-found: error
           retention-days: 14
       - name: Upload source project
         uses: actions/upload-artifact@v4
         with:
-          name: Bity-Source
-          path: Bity-Source.zip
+          name: Bity-Source-1.0.1
+          path: Bity-Source-1.0.1.zip
           if-no-files-found: error
           retention-days: 14
